@@ -1,0 +1,105 @@
+:root {
+	--primary-gradient: linear-gradient(135deg, #223CCF 0%, #8D3FD0 100%);
+	--primary-gradient-dark: linear-gradient(135deg, #161B7F 0%, #223CCF 100%);
+	--accent-pink: #ED3D63;
+	--accent-blue: #0683D7;
+	--accent-purple: #8D3FD0;
+	--dark-blue: #161B7F;
+	--white: #fff;
+	--soft-bg: #f7f8fc;
+	--soft-shadow: 0 4px 24px rgba(34, 60, 207, 0.08);
+	--border: 1px solid rgba(34, 60, 207, 0.15);
+	--border-dark: 1px solid rgba(22, 27, 127, 0.25);
+	--text-dark: #161B7F;
+	--text-light: #fff;
+	--text-body: #222;
+}
+
+.dashboard {
+	min-height: 100vh;
+	background: var(--primary-gradient);
+	color: var(--text-light);
+}
+
+.dashboard-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100vw;
+	min-width: 0;
+	padding: 1.2rem 2.5vw;
+	background: var(--primary-gradient-dark);
+	color: var(--text-light);
+	box-shadow: var(--soft-shadow);
+	z-index: 100;
+	border-radius: 0;
+	margin: 0;
+	border: none;
+}
+
+.dashboard-header h1 {
+	margin: 0;
+	color: var(--text-light);
+	font-weight: 700;
+	font-size: 2rem;
+	letter-spacing: 1.2px;
+	text-align: left;
+}
+
+.logout-btn {
+	background: var(--accent-pink);
+	color: var(--text-light);
+	border: none;
+	padding: 0.6rem 1.5rem;
+	border-radius: 6px;
+	cursor: pointer;
+	box-shadow: var(--soft-shadow);
+	transition: background 0.3s;
+	margin-left: auto;
+}
+
+.logout-btn:hover {
+	background: #c72c4a;
+}
+
+.dashboard-main {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-height: 60vh;
+	text-align: center;
+	background: transparent;
+}
+
+.dashboard-main h2 {
+	margin-bottom: 2rem;
+	color: var(--text-light);
+}
+
+.dashboard-buttons {
+	display: flex;
+	gap: 2rem;
+}
+
+.dashboard-btn {
+	display: inline-block;
+	padding: 1rem 2rem;
+	font-size: 1.2rem;
+	border: none;
+	border-radius: 8px;
+	cursor: pointer;
+	transition: background 0.3s, color 0.3s;
+	text-decoration: none;
+	color: var(--text-light);
+	background: var(--accent-blue);
+	box-shadow: var(--soft-shadow);
+}
+
+.dashboard-btn:hover {
+	background: var(--accent-purple);
+	color: var(--text-light);
+}

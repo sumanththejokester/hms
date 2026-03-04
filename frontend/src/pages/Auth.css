@@ -1,0 +1,123 @@
+:root {
+  --primary-color: #000000;
+  --background-color: #f5f5f5;
+  --card-background: #ffffff;
+  --border-color: #e0e0e0;
+  --text-heading: #111111;
+  --text-body: #444444;
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Page background */
+body {
+  background: var(--background-color);
+}
+
+/* Center container */
+.auth-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background: var(--background-color);
+}
+
+/* Card */
+.auth-card {
+  background: var(--card-background);
+  padding: 2rem;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border-color);
+}
+
+/* Headings */
+.auth-card h1,
+.auth-card h2 {
+  text-align: center;
+  margin-bottom: 1.5rem;
+  color: var(--text-heading);
+}
+
+/* Form fields */
+.form-group {
+  margin-bottom: 1rem;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--text-heading);
+  font-weight: 500;
+}
+
+.form-group input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 1rem;
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+/* Button */
+.auth-btn {
+  width: 100%;
+  padding: 0.75rem;
+  background: var(--primary-color);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+
+.auth-btn:hover {
+  background: #222222;
+}
+
+/* Rules text */
+.rules {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+  color: var(--text-body);
+}
+
+.rules h3 {
+  margin-bottom: 0.5rem;
+  color: var(--text-heading);
+}
+
+.rules ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+}
+
+.rules li {
+  margin-bottom: 0.25rem;
+}
+
+/* Footer text */
+.auth-card p {
+  text-align: center;
+  margin-top: 1rem;
+  color: var(--text-body);
+}
+
+/* Link */
+.auth-card a {
+  color: var(--primary-color);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.auth-card a:hover {
+  text-decoration: underline;
+}
