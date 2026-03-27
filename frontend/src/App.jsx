@@ -9,6 +9,7 @@ import Register from "./pages/Register";
 import Fee from "./pages/Fee";
 import StudentFees from "./pages/StudentFees";
 import UnknownPayments from "./pages/UnknownPayments";
+import FeeStats from "./pages/FeeStatistics";
 
 
 function App() {
@@ -50,6 +51,10 @@ function App() {
             : <Navigate to="/login" />
         }
       />
+
+      <Route path="/fee-stats" element={token
+            ? <Layout pageTitle="Fee Statistics"><FeeStats /></Layout>
+            : <Navigate to="/login" />} />
 
       <Route
         path="/students"

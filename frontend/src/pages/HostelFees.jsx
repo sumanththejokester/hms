@@ -1,8 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 export default function Hostel() {
+    const scrollRef = useRef();
     const [data, setData] = useState({ months: [], rows: [] });
     const [file, setFile] = useState(null);
+    const [totalMonths, setTotalMonths] = useState(0);
 
     const [loadingTable, setLoadingTable] = useState(false);
     const [loadingUpload, setLoadingUpload] = useState(false);
@@ -21,7 +23,7 @@ export default function Hostel() {
     });
 
     const hasNext = offset > 0;
-    const hasPrevious = data.months.length === 5;
+    const hasPrevious = offset + data.months.length < totalMonths;
 
     // ================= SAVE CACHE TO SESSION =================
 
@@ -45,10 +47,11 @@ export default function Hostel() {
             setLoadingTable(true);
 
             const res = await fetch(
-                `http://127.0.0.1:8000/hostel?limit=5&offset=${offset}`
+                `http://127.0.0.1:8000/hostel?limit=12&offset=${offset}`
             );
 
             const json = await res.json();
+            setTotalMonths(json.totalMonths);  // 🔥 important
 
             const updatedCache = { ...cache, [offset]: json };
             setCache(updatedCache);
@@ -167,7 +170,17 @@ export default function Hostel() {
     });
 
     return (
-        <div style={{ padding: 20, background: "white", color: "black" }}>
+        <div style={{
+            padding: 20,
+            background: "white",
+            color: "black",
+
+            width: "100%",
+            maxWidth: "100vw",        // 🔥 LIMIT TO SCREEN
+            overflowX: "hidden",      // 🔥 BLOCK PAGE SCROLL
+
+            boxSizing: "border-box"
+        }}>
 
             {/* ================= TOP BAR ================= */}
             <div
@@ -175,7 +188,7 @@ export default function Hostel() {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    marginBottom: 20
+                    marginBottom: 8
                 }}
             >
                 {/* LEFT - Upload */}
@@ -238,17 +251,17 @@ export default function Hostel() {
                 <button
                     disabled={!hasPrevious}
                     style={navButton(!hasPrevious)}
-                    onClick={() => setOffset(offset + 5)}
+                    onClick={() => setOffset(offset + 12)}
                 >
-                    ⬅ Previous 5 Months
+                    ⬅ Previous 12 Months
                 </button>
 
                 <button
                     disabled={!hasNext}
                     style={navButton(!hasNext)}
-                    onClick={() => setOffset(offset - 5)}
+                    onClick={() => setOffset(offset - 12)}
                 >
-                    Next 5 Months ➡
+                    Next 12 Months ➡
                 </button>
             </div>
 
@@ -256,57 +269,64 @@ export default function Hostel() {
 
             {/* ================= TABLE ================= */}
             {displayMode === "table" && !loadingTable && (
-                <table border="1" style={{ width: "100%" }}>
-                    <thead>
-                        <tr>
-                            <th style={{ width: "250px" }}>Item</th>
-                            {data.months.map(month => (
-                                <th key={month} style={{ width: "120px" }}>
-                                    {month}
-                                </th>
-                            ))}
-                        </tr>
-                    </thead>
+                <div style={{ width: "100%", overflow: "hidden" }}>
 
-                    <tbody>
-                        {data.rows.map((row, rowIndex) => (
-                            <tr key={rowIndex}>
-                                <td>{row.item_name}</td>
+                    <div className="hostel-table-wrapper" ref={scrollRef}>
+                        <div className="hostel-table" border="1">
+                            <table border="1" >
+                                <thead>
+                                    <tr>
+                                        <th style={{ width: "180px" }}>Item</th>
+                                        {data.months.map(month => (
+                                            <th key={month} style={{ width: "120px" }}>
+                                                {month}
+                                            </th>
+                                        ))}
+                                    </tr>
+                                </thead>
 
-                                {data.months.map(month => (
-                                    <td key={month}>
-                                        &nbsp;{viewMode === "edit" ? (
-                                            <input
-                                                type="number"
-                                                value={row[month] ?? ""}
-                                                onChange={e =>
-                                                    handleCellChange(rowIndex, month, e.target.value)
-                                                }
-                                                onBlur={e =>
-                                                    handleCellBlur(
-                                                        row.item_name,
-                                                        month,
-                                                        e.target.value
-                                                    )
-                                                }
-                                                style={{
-                                                    width: "100%",
-                                                    padding: "4px",
-                                                    border: "1px solid #ccc",
-                                                    borderRadius: "4px",
-                                                    background: "white",
-                                                    color: "black"
-                                                }}
-                                            />
-                                        ) : (
-                                            row[month] ?? 0
-                                        )}
-                                    </td>
-                                ))}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+                                <tbody>
+                                    {data.rows.map((row, rowIndex) => (
+                                        <tr key={rowIndex}>
+                                            <td>{row.item_name}</td>
+
+                                            {data.months.map(month => (
+                                                <td key={month}>
+                                                    &nbsp;{viewMode === "edit" ? (
+                                                        <input
+                                                            type="number"
+                                                            value={row[month] ?? ""}
+                                                            onChange={e =>
+                                                                handleCellChange(rowIndex, month, e.target.value)
+                                                            }
+                                                            onBlur={e =>
+                                                                handleCellBlur(
+                                                                    row.item_name,
+                                                                    month,
+                                                                    e.target.value
+                                                                )
+                                                            }
+                                                            style={{
+                                                                width: "100%",
+                                                                padding: "4px",
+                                                                border: "1px solid #ccc",
+                                                                borderRadius: "4px",
+                                                                background: "white",
+                                                                color: "black"
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        row[month] ?? 0
+                                                    )}
+                                                </td>
+                                            ))}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {/* ================= GRAPH ================= */}

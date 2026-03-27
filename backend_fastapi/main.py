@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -222,7 +222,10 @@ def upload_hostel_file(file: UploadFile = File(...), db: Session = Depends(get_d
 # Get Hostel Data (Latest 5)
 # ===============================
 @app.get("/hostel")
-def get_hostel_data(limit: int = 5, offset: int = 0, db: Session = Depends(get_db)):
+def get_hostel_data(limit: int = 12, offset: int = 0, db: Session = Depends(get_db)):
+
+    # 🔥 total count
+    total_months = db.query(HostelMonth).count()
 
     months = db.query(HostelMonth).order_by(
         HostelMonth.year.desc(),
@@ -233,7 +236,8 @@ def get_hostel_data(limit: int = 5, offset: int = 0, db: Session = Depends(get_d
 
     result = {
         "months": [m.label for m in months],
-        "rows": []
+        "rows": [],
+        "totalMonths": total_months   # 🔥 ADD THIS
     }
 
     for item in items:
@@ -440,22 +444,168 @@ def upload_students_excel(file: UploadFile = File(...), db: Session = Depends(ge
         "skipped_existing": skipped
     }
 
+import math
 
-@app.get("/students", response_model=List[schemas.StudentResponse])
-def get_students( offset: int = 0, db: Session = Depends(get_db)):
+@app.get("/students")
+def get_students(db: Session = Depends(get_db)):
 
-    students = db.query(Student)\
-        .offset(offset)\
-        .all()
+    students = db.query(Student).all()
 
-    return students
+    result = []
+
+    for s in students:
+
+        row = s.__dict__.copy()
+        row.pop("_sa_instance_state", None)
+
+        for k, v in row.items():
+
+            # Handle NULL
+            if v is None:
+                row[k] = ""
+
+            # Handle NaN / inf
+            elif isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+                row[k] = ""
+
+        result.append(row)
+
+    return result
+
+@app.post("/students")
+def create_student(data: dict, db: Session = Depends(get_db)):
+
+    if not data.get("regno"):
+        raise HTTPException(status_code=400, detail="regno required")
+
+    existing = db.query(Student).filter(Student.regno == data["regno"]).first()
+
+    if existing:
+        raise HTTPException(status_code=400, detail="Student already exists")
+
+    cleaned = {}
+
+    for key, value in data.items():
+
+        if value == "" or value == "nan":
+            cleaned[key] = None
+        else:
+            cleaned[key] = value
+
+    student = Student(**cleaned)
+
+    ledger = StudentFeeLedger(
+        regno=student.regno,
+        student_name=student.sname
+    )
+
+    db.add(student)
+    db.add(ledger)
+
+    db.commit()
+
+    return {"message": "Student added successfully"}
+
+@app.put("/students/{regno}")
+def update_student(regno: str, data: dict, db: Session = Depends(get_db)):
+
+    student = db.query(Student).filter(Student.regno == regno).first()
+
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    cleaned = {}
+
+    for key, value in data.items():
+
+        if value == "" or value == "nan":
+            cleaned[key] = None
+        else:
+            cleaned[key] = value
+
+    for key, value in cleaned.items():
+        setattr(student, key, value)
+
+    db.commit()
+
+    return {"message": "Student updated successfully"}
+
+@app.delete("/students/{regno}")
+def delete_student(regno: str, db: Session = Depends(get_db)):
+
+    student = db.query(Student).filter(Student.regno == regno).first()
+
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    # delete ledger first
+    db.query(StudentFeeLedger).filter(
+        StudentFeeLedger.regno == regno
+    ).delete()
+
+    db.delete(student)
+
+    db.commit()
+
+    return {"message": "Student deleted successfully"}
 
 @app.get("/student-fees")
 def get_student_fees(db: Session = Depends(get_db)):
 
-    data = db.query(StudentFeeLedger).all()
+    fees = db.query(StudentFeeLedger)\
+        .order_by(StudentFeeLedger.regno.asc())\
+        .all()
 
-    return data
+    result = []
+
+    for f in fees:
+
+        row = f.__dict__.copy()
+        row.pop("_sa_instance_state", None)
+
+        # Convert None → "" for frontend safety
+        for k, v in row.items():
+            if v is None:
+                row[k] = ""
+
+        result.append(row)
+
+    return result
+
+@app.post("/student-fees")
+def create_student_fee(data: dict, db: Session = Depends(get_db)):
+
+    def to_int(val):
+        try:
+            return int(val)
+        except:
+            return 0
+
+    fee = StudentFeeLedger(
+        regno=data.get("regno"),
+        student_name=data.get("student_name"),
+
+        application_fee_paid=to_int(data.get("application_fee_paid")),
+        admission_fee_paid=to_int(data.get("admission_fee_paid")),
+        room_rent_paid=to_int(data.get("room_rent_paid")),
+        establishment_charges_paid=to_int(data.get("establishment_charges_paid")),
+        caution_deposit_paid=to_int(data.get("caution_deposit_paid")),
+        mess_advance_paid=to_int(data.get("mess_advance_paid"))
+    )
+
+    fee.total_paid = (
+        fee.application_fee_paid +
+        fee.admission_fee_paid +
+        fee.room_rent_paid +
+        fee.establishment_charges_paid +
+        fee.caution_deposit_paid +
+        fee.mess_advance_paid
+    )
+
+    db.add(fee)
+    db.commit()
+
+    return {"message": "Added"}
 
 @app.put("/student-fees/update/{id}")
 def update_student_fee(id:int, data:dict, db:Session=Depends(get_db)):
@@ -480,6 +630,19 @@ def update_student_fee(id:int, data:dict, db:Session=Depends(get_db)):
     db.commit()
 
     return {"success":True}
+
+@app.delete("/student-fees/{id}")
+def delete_student_fee(id: int, db: Session = Depends(get_db)):
+
+    fee = db.query(StudentFeeLedger).filter_by(id=id).first()
+
+    if not fee:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    db.delete(fee)
+    db.commit()
+
+    return {"message": "Deleted"}
 
 from sqlalchemy import or_
 
@@ -670,6 +833,101 @@ def upload_hdfc_fee(file: UploadFile = File(...), db: Session = Depends(get_db))
         "inserted": inserted,
         "skipped": skipped
     }
+    
+@app.post("/fees/hdfc")
+def add_hdfc_fee(data: dict, db: Session = Depends(get_db)):
+
+    fee = HDFCFee(
+        date=data.get("date"),
+        ay=data.get("ay"),
+        regno=(data.get("regno") or "").strip().upper(),
+        student_name=data.get("student_name"),
+        class_name=data.get("class_name"),
+        voucher_number=data.get("voucher_number"),
+        fee_type=data.get("fee_type"),
+        payment_mode=data.get("payment_mode"),
+        cheque_number=data.get("cheque_number"),
+        amount=data.get("amount")
+    )
+
+    db.add(fee)
+
+    try:
+        matched = crud.match_fee_record(db, fee, bank="HDFC")
+
+        if not matched:
+            db.add(UnknownPayment(
+                regno=fee.regno,
+                student_name=fee.student_name,
+                amount=fee.amount,
+                bank="HDFC"
+            ))
+
+    except Exception as e:
+        print("Match error:", e)
+
+    db.commit()
+
+    return {"message": "HDFC fee added"}
+
+@app.post("/fees/sbi")
+def add_sbi_fee(data: dict, db: Session = Depends(get_db)):
+
+    fee = SBIFee(
+        date=data.get("date"),
+        regno=(data.get("regno") or "").strip().upper(),
+        student_name=data.get("student_name"),
+        fee_type=data.get("fee_type"),
+        payment_mode=data.get("payment_mode"),
+        cheque_number=data.get("cheque_number"),
+        amount=data.get("amount")
+    )
+
+    db.add(fee)
+
+    try:
+        matched = crud.match_fee_record(db, fee, bank="SBI")
+
+        if not matched:
+            db.add(UnknownPayment(
+                regno=fee.regno,
+                student_name=fee.student_name,
+                amount=fee.amount,
+                bank="SBI"
+            ))
+
+    except Exception as e:
+        print("Match error:", e)
+
+    db.commit()
+
+    return {"message": "SBI fee added"}
+
+@app.delete("/fees/hdfc/{id}")
+def delete_hdfc_fee(id: int, db: Session = Depends(get_db)):
+
+    fee = db.query(HDFCFee).filter(HDFCFee.id == id).first()
+
+    if not fee:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    db.delete(fee)
+    db.commit()
+
+    return {"message": "Deleted"}
+
+@app.delete("/fees/sbi/{id}")
+def delete_sbi_fee(id: int, db: Session = Depends(get_db)):
+
+    fee = db.query(SBIFee).filter(SBIFee.id == id).first()
+
+    if not fee:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    db.delete(fee)
+    db.commit()
+
+    return {"message": "Deleted"}
 
 
 @app.get("/fees/sbi", response_model=List[schemas.SBIFeeResponse])
@@ -1034,102 +1292,222 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
         "unknownPayments": unknown_payments
     }
 
-from datetime import date, timedelta
 
-@app.get("/stats/daily")
-def get_daily_stats(regno: str = None, db: Session = Depends(get_db)):
+from datetime import datetime, timedelta
+from fastapi import Query, HTTPException
 
-    last_30_days = date.today() - timedelta(days=30)
+def parse_date(date_val):
+    if not date_val:
+        return None
 
-    query = """
-        SELECT DATE(payment_date) as day, SUM(amount) as total
-        FROM (
-            SELECT regno, amount, date::timestamp as payment_date
-            FROM hdfc_fees
+    if isinstance(date_val, str):
+        try:
+            # full date
+            return datetime.fromisoformat(date_val)
+        except:
+            pass
 
-            UNION ALL
+        try:
+            # YYYY-MM
+            return datetime.strptime(date_val, "%Y-%m")
+        except:
+            pass
 
-            SELECT regno, amount, date as payment_date
-            FROM sbi_fees
-        ) as combined
-        WHERE payment_date >= :last_30_days
-    """
+        try:
+            # YYYY
+            return datetime.strptime(date_val, "%Y")
+        except:
+            pass
 
-    params = {"last_30_days": last_30_days}
+    return date_val
 
-    if regno:
-        query += " AND regno = :regno"
-        params["regno"] = regno
+from datetime import datetime, timedelta
+from fastapi import Query, HTTPException, Depends
 
-    query += " GROUP BY DATE(payment_date) ORDER BY day ASC"
+@app.get("/fee-stats")
+def get_fee_stats(
+    type: str = Query(...),  # daily | monthly | yearly
+    regnos: str = None,
+    from_date: str = Query(None),
+    to_date: str = Query(None),
+    db: Session = Depends(get_db)
+):
+    try:
+        print("TYPE:", type)
+        print("REGNOS RAW:", regnos)
+        print("FROM:", from_date)
+        print("TO:", to_date)
+        hdfc = db.query(
+            models.HDFCFee.date,
+            models.HDFCFee.amount,
+            models.HDFCFee.regno
+        )
 
-    result = db.execute(text(query), params).fetchall()
+        sbi = db.query(
+            models.SBIFee.date,
+            models.SBIFee.amount,
+            models.SBIFee.regno
+        )
 
-    return [
-        {"day": str(row[0]), "total": float(row[1])}
-        for row in result
-    ]
+        # ✅ MULTI STUDENT FILTER
+        if regnos:
+            regno_list = [r.strip().lower() for r in regnos.split(",")]
 
-@app.get("/stats/monthly")
-def get_monthly_stats(regno: str = None, db: Session = Depends(get_db)):
+            hdfc = hdfc.filter(
+                func.lower(func.trim(models.HDFCFee.regno)).in_(regno_list)
+            )
 
-    query = """
-        SELECT TO_CHAR(payment_date, 'YYYY-MM') as month, SUM(amount) as total
-        FROM (
-            SELECT regno, amount, date::timestamp as payment_date
-            FROM hdfc_fees
+            sbi = sbi.filter(
+                func.lower(func.trim(models.SBIFee.regno)).in_(regno_list)
+            )
 
-            UNION ALL
+        data = list(hdfc.all()) + list(sbi.all())
+        print("TOTAL ROWS AFTER DB FILTER:", len(data))
 
-            SELECT regno, amount, date as payment_date
-            FROM sbi_fees
-        ) as combined
-        WHERE 1=1
-    """
+        for r in data[:10]:
+            print("DB ROW:", r.regno, r.date, r.amount)
 
-    params = {}
+        result = {}
 
-    if regno:
-        query += " AND regno = :regno"
-        params["regno"] = regno
+        now = datetime.now()
+        last_30_days = now - timedelta(days=30)
 
-    query += " GROUP BY TO_CHAR(payment_date, 'YYYY-MM') ORDER BY month ASC"
+        # ✅ PARSE ONCE (IMPORTANT)
+        from_dt = parse_date(from_date) if from_date else None
+        to_dt = parse_date(to_date) if to_date else None
 
-    result = db.execute(text(query), params).fetchall()
+        for row in data:
 
-    return [
-        {"month": row[0], "total": float(row[1])}
-        for row in result
-    ]
+            dt = parse_date(row.date)
 
-@app.get("/stats/yearly")
-def get_yearly_stats(regno: str = None, db: Session = Depends(get_db)):
+            if not dt:
+                continue
 
-    query = """
-        SELECT EXTRACT(YEAR FROM payment_date) as year, SUM(amount) as total
-        FROM (
-            SELECT regno, amount, date::timestamp as payment_date
-            FROM hdfc_fees
+            # ================= RANGE FILTER =================
+            if type == "daily":
+                if from_dt and dt < from_dt:
+                    continue
+                if to_dt and dt > to_dt:
+                    continue
 
-            UNION ALL
+            elif type == "monthly":
+                ym = dt.strftime("%Y-%m")
 
-            SELECT regno, amount, date as payment_date
-            FROM sbi_fees
-        ) as combined
-        WHERE 1=1
-    """
+                if from_date and ym < from_date:
+                    continue
+                if to_date and ym > to_date:
+                    continue
 
-    params = {}
+            elif type == "yearly":
+                y = dt.strftime("%Y")
 
-    if regno:
-        query += " AND regno = :regno"
-        params["regno"] = regno
+                if from_date and y < from_date:
+                    continue
+                if to_date and y > to_date:
+                    continue
 
-    query += " GROUP BY EXTRACT(YEAR FROM payment_date) ORDER BY year ASC"
+            # ================= DAILY =================
+            if type == "daily":
 
-    result = db.execute(text(query), params).fetchall()
+                if not from_dt and not to_dt and dt < last_30_days:
+                    continue
 
-    return [
-        {"year": int(row[0]), "total": float(row[1])}
-        for row in result
-    ]
+                key = dt.strftime("%Y-%m-%d")
+
+            # ================= MONTHLY =================
+            elif type == "monthly":
+                key = dt.strftime("%Y-%m")
+
+            # ================= YEARLY =================
+            elif type == "yearly":
+                key = dt.strftime("%Y")
+
+            else:
+                continue
+
+            result[key] = result.get(key, 0) + float(row.amount or 0)
+
+        return [
+            {"period": k, "amount": v}
+            for k, v in sorted(result.items())
+        ]
+
+    except Exception as e:
+        print("Stats Error:", e)
+        raise HTTPException(status_code=500, detail="Stats failed")
+    
+
+@app.get("/fee-details")
+def get_fee_details(
+    type: str,
+    regnos: str = None,
+    from_date: str = Query(None),
+    to_date: str = Query(None),
+    db: Session = Depends(get_db)
+):
+    try:
+
+        hdfc = db.query(models.HDFCFee)
+        sbi = db.query(models.SBIFee)
+
+        if regnos:
+            regno_list = [r.strip().lower() for r in regnos.split(",")]
+
+            hdfc = hdfc.filter(
+                func.lower(func.trim(models.HDFCFee.regno)).in_(regno_list)
+            )
+
+            sbi = sbi.filter(
+                func.lower(func.trim(models.SBIFee.regno)).in_(regno_list)
+            )
+
+        data = list(hdfc.all()) + list(sbi.all())
+
+        result = []
+
+        from_dt = parse_date(from_date) if from_date else None
+        to_dt = parse_date(to_date) if to_date else None
+
+        for row in data:
+
+            dt = parse_date(row.date)
+
+            if not dt:
+                continue
+
+            # ================= RANGE FILTER =================
+            if type == "daily":
+                if from_dt and dt < from_dt:
+                    continue
+                if to_dt and dt > to_dt:
+                    continue
+
+            elif type == "monthly":
+                ym = dt.strftime("%Y-%m")
+
+                if from_date and ym < from_date:
+                    continue
+                if to_date and ym > to_date:
+                    continue
+
+            elif type == "yearly":
+                y = dt.strftime("%Y")
+
+                if from_date and y < from_date:
+                    continue
+                if to_date and y > to_date:
+                    continue
+
+            result.append({
+                "date": dt.strftime("%Y-%m-%d"),
+                "regno": row.regno,
+                "amount": float(row.amount or 0),
+                "type": getattr(row, "fee_type", ""),
+                "mode": getattr(row, "payment_mode", "")
+            })
+
+        return result
+
+    except Exception as e:
+        print("Details Error:", e)
+        raise HTTPException(status_code=500, detail="Details failed")

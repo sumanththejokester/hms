@@ -5,7 +5,6 @@ const PAGE_SIZE = 50;
 function Fee() {
 
     const [tab, setTab] = useState("hdfc");
-    const [mode, setMode] = useState("view");
 
     const [file, setFile] = useState(null);
 
@@ -21,6 +20,121 @@ function Fee() {
         const saved = sessionStorage.getItem("fees_cache");
         return saved ? JSON.parse(saved) : {};
     });
+
+    const [showDialog, setShowDialog] = useState(false);
+    const [editModeDialog, setEditModeDialog] = useState(false);
+    const [formData, setFormData] = useState({});
+
+    const [search, setSearch] = useState("");
+    const [filteredData, setFilteredData] = useState([]);
+
+    const emptyFee = {
+        date: "",
+        regno: "",
+        student_name: "",
+        class_name: "",
+        voucher_number: "",
+        fee_type: "",
+        payment_mode: "",
+        amount: ""
+    };
+
+    const openAddDialog = () => {
+        setEditModeDialog(false);
+        setFormData(emptyFee);
+        setShowDialog(true);
+    };
+    // ===== DIALOG EDIT =====
+
+    const openEditDialog = (row) => {
+        setEditModeDialog(true);
+        setFormData(row);
+        setShowDialog(true);
+    };
+
+    const handleDialogChange = (e) => {
+        setFormData({
+            ...formData,
+            [e.target.name]: e.target.value
+        });
+    };
+
+    const saveDialog = async () => {
+
+        try {
+
+            let res;
+
+            if (editModeDialog) {
+
+                res = await fetch(
+                    `http://127.0.0.1:8000/fees/${tab}/update/${formData.id}`,
+                    {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(formData)
+                    }
+                );
+
+            } else {
+
+                res = await fetch(
+                    `http://127.0.0.1:8000/fees/${tab}`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(formData)
+                    }
+                );
+
+            }
+
+            if (!res.ok) throw new Error();
+
+            alert(editModeDialog ? "Updated" : "Added");
+
+            setShowDialog(false);
+
+            setSearch("");
+            setFilteredData([]);
+            sessionStorage.removeItem("fees_cache");
+            setCache({});
+
+            if (tab === "hdfc") await loadHDFCFee(true);
+            else await loadSBIFee(true);
+
+        } catch {
+            alert("Save failed");
+        }
+    };
+
+    // ===== DELETE =====
+
+    const deleteRow = async (id) => {
+
+        const confirmDelete = window.confirm("Delete this entry?");
+        if (!confirmDelete) return;
+
+        try {
+
+            const res = await fetch(
+                `http://127.0.0.1:8000/fees/${tab}/${id}`,
+                { method: "DELETE" }
+            );
+
+            if (!res.ok) throw new Error();
+
+            alert("Deleted");
+            setSearch("");
+            setFilteredData([]);
+
+            if (tab === "hdfc") await loadHDFCFee(true);
+            else await loadSBIFee(true);
+
+        } catch {
+            alert("Delete failed");
+        }
+    };
 
 
     // ================= SAVE CACHE =================
@@ -105,6 +219,10 @@ function Fee() {
 
     useEffect(() => {
 
+        // ✅ RESET SEARCH
+        setSearch("");
+        setFilteredData([]);
+
         setPage(1);
 
         setFile(null);
@@ -183,8 +301,38 @@ function Fee() {
     // ================= DATA =================
 
     const data = tab === "hdfc" ? hdfcFees : sbiFees;
+    useEffect(() => {
+        setFilteredData(data);
+    }, [data]);
 
-    const totalRows = data.length;
+    const searchFees = () => {
+
+        if (!search.trim()) {
+            setFilteredData(data);
+            return;
+        }
+
+        const query = search.toLowerCase();
+
+        const filtered = data.filter(row =>
+            Object.values(row).some(value =>
+                String(value || "")
+                    .toLowerCase()
+                    .includes(query)
+            )
+        );
+
+        setFilteredData(filtered);
+        setPage(1);
+    };
+
+    const resetSearch = () => {
+        setSearch("");
+        setFilteredData(data);
+        setPage(1);
+    };
+
+    const totalRows = filteredData.length;
 
     const totalPages = Math.max(
         1,
@@ -194,58 +342,10 @@ function Fee() {
     const startIndex = (page - 1) * PAGE_SIZE;
     const endIndex = Math.min(startIndex + PAGE_SIZE, totalRows);
 
-    const pageData = data.slice(startIndex, endIndex);
+    const pageData = filteredData.slice(startIndex, endIndex);
 
 
-    // ================= EDIT HANDLER =================
 
-    const handleEdit = (id, field, value) => {
-
-        if (tab === "hdfc") {
-
-            const updated = hdfcFees.map(r =>
-                r.id === id ? { ...r, [field]: value } : r
-            );
-
-            setHdfcFees(updated);
-
-        } else {
-
-            const updated = sbiFees.map(r =>
-                r.id === id ? { ...r, [field]: value } : r
-            );
-
-            setSbiFees(updated);
-
-        }
-
-    };
-
-
-    // ================= SAVE EDIT =================
-
-    const saveRow = async (row) => {
-
-        try {
-
-            await fetch(
-                `http://127.0.0.1:8000/fees/${tab}/update/${row.id}`,
-                {
-                    method: "PUT",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(row)
-                }
-            );
-
-            alert("Updated");
-
-        } catch (err) {
-            alert("Update failed");
-        }
-
-    };
 
 
     return (
@@ -284,20 +384,36 @@ function Fee() {
 
                 <div className="upload-area">
 
-                    <button
-                        className="primary-btn"
-                        onClick={() => setMode("view")}
-                        style={{ background: mode === "view" ? "#111" : "#ccc" }}
-                    >
-                        View
-                    </button>
+                    <div className="search-area">
+
+                        <input
+                            type="text"
+                            placeholder="Search fee..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                        />
+
+                        <button
+                            className="primary-btn"
+                            onClick={searchFees}
+                        >
+                            Search
+                        </button>
+
+                        <button
+                            className="secondary-btn"
+                            onClick={resetSearch}
+                        >
+                            ↺
+                        </button>
+
+                    </div>
 
                     <button
                         className="primary-btn"
-                        onClick={() => setMode("edit")}
-                        style={{ background: mode === "edit" ? "#111" : "#ccc" }}
+                        onClick={openAddDialog}
                     >
-                        Edit
+                        Add Fee
                     </button>
 
                 </div>
@@ -358,7 +474,7 @@ function Fee() {
                                     <th>Mode</th>
                                     <th>Amount</th>
 
-                                    {mode === "edit" && <th>Save</th>}
+                                    <th>Actions</th>
                                 </tr>
 
                             </thead>
@@ -370,116 +486,51 @@ function Fee() {
                                     <tr key={f.id}>
 
                                         <td>
-                                            {mode === "edit" ? (
-                                                <input
-                                                    className="table-edit-input"
-                                                    value={f.date || ""}
-                                                    onChange={(e) =>
-                                                        handleEdit(f.id, "date", e.target.value)
-                                                    }
-                                                />
-                                            ) : f.date}
+                                            {f.date}
                                         </td>
 
                                         <td>
-                                            {mode === "edit" ? (
-                                                <input
-                                                    className="table-edit-input"
-                                                    value={f.regno || ""}
-                                                    onChange={(e) =>
-                                                        handleEdit(f.id, "regno", e.target.value)
-                                                    }
-                                                />
-                                            ) : f.regno}
+                                            {f.regno}
                                         </td>
 
                                         <td>
-                                            {mode === "edit" ? (
-                                                <input
-                                                    className="table-edit-input"
-                                                    value={f.student_name || ""}
-                                                    onChange={(e) =>
-                                                        handleEdit(f.id, "student_name", e.target.value)
-                                                    }
-                                                />
-                                            ) : f.student_name}
+                                            {f.student_name}
                                         </td>
 
                                         <td>
-                                            {mode === "edit" ? (
-                                                <input
-                                                    className="table-edit-input"
-                                                    value={f.class_name || ""}
-                                                    onChange={(e) =>
-                                                        handleEdit(f.id, "class_name", e.target.value)
-                                                    }
-                                                />
-                                            ) : f.class_name}
+                                            {f.class_name}
                                         </td>
 
                                         <td>
-                                            {mode === "edit" ? (
-                                                <input
-                                                    className="table-edit-input"
-                                                    value={f.voucher_number || ""}
-                                                    onChange={(e) =>
-                                                        handleEdit(f.id, "voucher_number", e.target.value)
-                                                    }
-                                                />
-                                            ) : f.voucher_number}
+                                            {f.voucher_number}
                                         </td>
 
                                         <td>
-                                            {mode === "edit" ? (
-                                                <input
-                                                    className="table-edit-input"
-                                                    value={f.fee_type || ""}
-                                                    onChange={(e) =>
-                                                        handleEdit(f.id, "fee_type", e.target.value)
-                                                    }
-                                                />
-                                            ) : f.fee_type}
+                                            {f.fee_type}
                                         </td>
 
                                         <td>
-                                            {mode === "edit" ? (
-                                                <input
-                                                    className="table-edit-input"
-                                                    value={f.payment_mode || ""}
-                                                    onChange={(e) =>
-                                                        handleEdit(f.id, "payment_mode", e.target.value)
-                                                    }
-                                                />
-                                            ) : f.payment_mode}
+                                            {f.payment_mode}
                                         </td>
 
                                         <td>
-                                            {mode === "edit" ? (
-                                                <input
-                                                    className="table-edit-input"
-                                                    value={f.amount || ""}
-                                                    onChange={(e) =>
-                                                        handleEdit(f.id, "amount", e.target.value)
-                                                    }
-                                                />
-                                            ) : f.amount}
+                                            {f.amount}
                                         </td>
 
 
-                                        {mode === "edit" && (
 
-                                            <td>
+                                        <td>
+                                            <div style={{ display: "flex", gap: "6px" }}>
+                                                <button onClick={() => openEditDialog(f)}>Edit</button>
 
                                                 <button
-                                                    onClick={() => saveRow(f)}
+                                                    className="secondary-btn"
+                                                    onClick={() => deleteRow(f.id)}
                                                 >
-                                                    Save
+                                                    Delete
                                                 </button>
-
-                                            </td>
-
-                                        )}
-
+                                            </div>
+                                        </td>
                                     </tr>
 
                                 ))}
@@ -489,44 +540,90 @@ function Fee() {
                         </table>
 
 
-                        {/* PAGINATION */}
 
-                        <div className="pagination">
-
-                            <span>
-                                Showing {startIndex + 1} – {endIndex} of {totalRows}
-                            </span>
-
-                            <div className="pagination-controls">
-
-                                <button
-                                    disabled={page === 1}
-                                    onClick={() => setPage(page - 1)}
-                                >
-                                    Prev
-                                </button>
-
-                                <span>
-                                    Page {page} of {totalPages}
-                                </span>
-
-                                <button
-                                    disabled={page === totalPages}
-                                    onClick={() => setPage(page + 1)}
-                                >
-                                    Next
-                                </button>
-
-                            </div>
-
-                        </div>
 
                     </>
 
                 )}
 
             </div>
+            {/* PAGINATION */}
 
+            <div className="pagination">
+
+                <span>
+                    Showing {startIndex + 1} – {endIndex} of {totalRows}
+                </span>
+
+                <div className="pagination-controls">
+
+                    <button
+                        disabled={page === 1}
+                        onClick={() => setPage(page - 1)}
+                    >
+                        Prev
+                    </button>
+
+                    <span>
+                        Page {page} of {totalPages}
+                    </span>
+
+                    <button
+                        disabled={page === totalPages}
+                        onClick={() => setPage(page + 1)}
+                    >
+                        Next
+                    </button>
+
+                </div>
+
+            </div>
+            {showDialog && (
+
+                <div className="dialog-overlay">
+
+                    <div className="dialog">
+
+                        <h3>{editModeDialog ? "Edit Fee" : "Add Fee"}</h3>
+
+                        <div className="form-grid">
+
+                            {Object.keys(formData).map((key) => (
+
+                                <div key={key} className="form-field">
+
+                                    <label>{key}</label>
+
+                                    <input
+                                        name={key}
+                                        value={formData[key] || ""}
+                                        onChange={handleDialogChange}
+                                        disabled={editModeDialog && key === "regno"}
+                                    />
+
+                                </div>
+
+                            ))}
+
+                        </div>
+
+                        <div className="dialog-buttons">
+
+                            <button onClick={() => setShowDialog(false)}>
+                                Cancel
+                            </button>
+
+                            <button onClick={saveDialog}>
+                                Save
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            )}
         </div>
 
     );

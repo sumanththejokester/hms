@@ -38,7 +38,7 @@ def create_or_replace_hostel_expense(db: Session, month: str, opening_stock: flo
     return expense
 
 
-def get_hostel_expenses(db: Session, limit: int = 5, offset: int = 0):
+def get_hostel_expenses(db: Session, limit: int = 12, offset: int = 0):
     # return most recent months ordered by created_at desc
     return db.query(models.HostelExpense).order_by(models.HostelExpense.created_at.desc()).offset(offset).limit(limit).all()
 

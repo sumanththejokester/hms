@@ -1,4 +1,6 @@
-input, textarea, select {
+input,
+textarea,
+select {
     background-color: #ffffff;
     color: #111;
     border: 1px solid #ccc;
@@ -53,10 +55,21 @@ input::placeholder {
     background: #333;
 }
 
-.students-table-wrapper {
+/* .students-table-wrapper {
     background: white;
     border-radius: 8px;
-    overflow: hidden;
+    overflow-x: auto;
+} */
+
+.sidebar {
+    width: 240px;
+    flex-shrink: 0;   /* 🔥 don't shrink */
+}
+
+.main-layout {
+    display: flex;
+    width: 100%;
+    overflow: hidden;   /* 🔥 prevents page overflow */
 }
 
 .students-table {
@@ -71,13 +84,127 @@ input::placeholder {
     font-weight: 600;
 }
 
+
+
+.hostel-table-wrapper {
+    width: 100%;
+    max-width: 75vw;        /* 🔥 CRITICAL FIX */
+
+    overflow-x: auto;        /* internal scroll */
+    overflow-y: auto;
+
+    height: calc(93vh - 220px);
+
+    border: 1px solid #ddd;
+    border-radius: 8px;
+
+    display: block;
+}
+
+/* force wide table */
+.hostel-table {
+    width: max-content;     /* 🔥 allow natural width */
+    min-width: 100%;        /* fill screen minimum */
+}
+
+.hostel-table th,
+.hostel-table td {
+    /* width: 120px;              fixed column width */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hostel-table thead th {
+    position: sticky;
+    top: 0;
+
+    background: #f4f4f4;
+    z-index: 5;
+
+    border-bottom: 2px solid #ccc;
+}
+
+.hostel-table td:first-child,
+.hostel-table th:first-child {
+    position: sticky;
+    left: 0;
+
+    background: white;
+    z-index: 6;
+    font-weight: 500;
+    padding-left: 16px;
+}
+
+.hostel-table-wrapper::-webkit-scrollbar {
+    height: 8px;
+    width: 8px;
+}
+
+.hostel-table-wrapper::-webkit-scrollbar-thumb {
+    background: #bbb;
+    border-radius: 10px;
+}
+
+.hostel-table-wrapper::-webkit-scrollbar-thumb:hover {
+    background: #888;
+}
+
+/* 🔥 TOP-LEFT CELL (Item header) */
+.hostel-table thead th:first-child {
+    position: sticky;
+    top: 0;
+    left: 0;
+
+    z-index: 10;       /* higher than everything */
+    background: #f4f4f4;
+}
+
+.hostel-table td:first-child,
+.hostel-table th:first-child {
+    box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+}
+
 .students-table td {
     padding: 12px;
     border-top: 1px solid #eee;
 }
 
+.students-table thead {
+    background: #f4f4f4;
+}
+
+.students-table thead th {
+    background: #f4f4f4;
+    text-align: left;
+    padding: 12px;
+    font-weight: 600;
+    border-bottom: 2px solid #ddd;
+}
+
+.students-table-wrapper {
+    background: white;
+    border-radius: 8px;
+    overflow-x: auto;
+    border: 1px solid #e5e5e5;
+}
+
 .students-table tr:hover {
     background: #fafafa;
+}
+
+/* Fix actions column shrinking during search */
+
+.students-table th:last-child,
+.students-table td:last-child {
+    width: 160px;
+}
+
+.students-table td:last-child>div {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-start;
+    min-width: 150px;
 }
 
 .loading-text {
@@ -146,143 +273,383 @@ input::placeholder {
 
 }
 
-.fee-structure-box{
-margin-bottom:25px;
-background:#f8f8f8;
-padding:15px;
-border-radius:6px;
+.fee-structure-box {
+    margin-bottom: 25px;
+    background: #f8f8f8;
+    padding: 15px;
+    border-radius: 6px;
 }
 
-.search-bar{
-    padding:8px 12px;
-    width:260px;
-    border-radius:6px;
-    border:1px solid #ccc;
+.search-bar {
+    padding: 8px 12px;
+    width: 260px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
 
-    background:#fff;
-    color:#111;
+    background: #fff;
+    color: #111;
 
-    outline:none;
+    outline: none;
 }
 
-.search-bar:focus{
-    border-color:#111;
-    box-shadow:0 0 0 1px #111;
+.search-bar:focus {
+    border-color: #111;
+    box-shadow: 0 0 0 1px #111;
 }
 
 
 
-.popup-inner{
-    background:white;
-    padding:25px;
-    border-radius:10px;
-    width:300px;
-    box-shadow:0 8px 30px rgba(0,0,0,0.2);
-    text-align:center;
+.popup-inner {
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    width: 300px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+    text-align: center;
 }
 
-.popup-inner h3{
-    margin-bottom:15px;
+.popup-inner h3 {
+    margin-bottom: 15px;
 }
 
-.popup-inner input{
-    width:100%;
-    padding:8px;
-    margin-top:10px;
-    border-radius:6px;
-    border:1px solid #ccc;
+.popup-inner input {
+    width: 100%;
+    padding: 8px;
+    margin-top: 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
 }
 
-.popup-inner button{
-    margin:10px 5px;
-    padding:8px 14px;
-    border:none;
-    border-radius:6px;
-    cursor:pointer;
+.popup-inner button {
+    margin: 10px 5px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
 }
 
 /* Fee Structure Inputs */
 
-.fee-input{
-    width:100%;
-    padding:10px;
-    margin-top:10px;
+.fee-input {
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
 
-    border-radius:8px;
-    border:1px solid #ccc;
+    border-radius: 8px;
+    border: 1px solid #ccc;
 
-    font-size:14px;
+    font-size: 14px;
 
-    background:#fff;
-    color:#111;
+    background: #fff;
+    color: #111;
 
-    outline:none;
+    outline: none;
 }
 
-.fee-input:focus{
-    border-color:#111;
-    box-shadow:0 0 0 1px #111;
+.fee-input:focus {
+    border-color: #111;
+    box-shadow: 0 0 0 1px #111;
 }
 
 /* Password input */
 
-.password-input{
-    width:100%;
-    padding:10px;
-    margin-top:10px;
+.password-input {
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
 
-    border-radius:8px;
-    border:1px solid #ccc;
+    border-radius: 8px;
+    border: 1px solid #ccc;
 
-    font-size:14px;
+    font-size: 14px;
 
-    background:#fff;
-    color:#111;
+    background: #fff;
+    color: #111;
 
-    outline:none;
+    outline: none;
 }
 
-.password-input:focus{
-    border-color:#111;
-    box-shadow:0 0 0 1px #111;
+.password-input:focus {
+    border-color: #111;
+    box-shadow: 0 0 0 1px #111;
 }
 
 /* Popup improvements */
 
-.popup-inner button{
-    padding:8px 14px;
-    border-radius:6px;
-    border:none;
-    cursor:pointer;
+.popup-inner button {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
 }
 
-.popup-inner button:first-child{
-    background:#111;
-    color:white;
+.popup-inner button:first-child {
+    background: #111;
+    color: white;
 }
 
-.popup-inner button:last-child{
-    background:#eee;
+.popup-inner button:last-child {
+    background: #eee;
 }
 
-.popup{
-    position:fixed;
-    top:0;
-    left:0;
-    width:100%;
-    height:100%;
-    background:rgba(0,0,0,0.4);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    z-index:999;
+.popup {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
 }
 
-.popup-inner{
-    background:white;
-    padding:25px;
-    border-radius:10px;
-    width:320px;
-    box-shadow:0 8px 30px rgba(0,0,0,0.2);
-    text-align:center;
+.popup-inner {
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    width: 320px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+    text-align: center;
+}
+
+.dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.dialog {
+    background: white;
+    padding: 25px;
+    width: 900px;
+    max-height: 85vh;
+    overflow-y: auto;
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+}
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+}
+
+.form-field label {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: #444;
+}
+
+.form-field input {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+.dialog-buttons {
+    margin-top: 20px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.dialog-buttons button {
+    padding: 6px 14px;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0px 1000px white inset !important;
+    box-shadow: 0 0 0px 1000px white inset !important;
+
+    -webkit-text-fill-color: black !important;
+    caret-color: black;
+}
+
+/* ===== SEARCH DROPDOWN ===== */
+
+.search-dropdown {
+    position: absolute;
+    top: 42px;
+    width: 280px;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    z-index: 100;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+.search-item {
+    padding: 10px 12px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.search-item:hover {
+    background: #f5f5f5;
+}
+
+.search-item.empty {
+    color: #888;
+}
+
+/* ===== TABS ===== */
+
+.tab-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.tab-btn {
+    padding: 8px 16px;
+    border-radius: 20px;
+    border: none;
+    background: #e0e0e0;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.tab-btn.active {
+    background: #111;
+    color: white;
+}
+
+/* ===== TABLE HEADER CARD STYLE ===== */
+
+.students-table-wrapper {
+    background: white;
+    border-radius: 10px;
+    border: 1px solid #e5e5e5;
+    padding: 10px;
+}
+
+/* ===== CUSTOM SCROLLBAR (Dropdown) ===== */
+
+.search-dropdown::-webkit-scrollbar {
+    width: 6px;
+}
+
+.search-dropdown::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.search-dropdown::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 10px;
+}
+
+.search-dropdown::-webkit-scrollbar-thumb:hover {
+    background: #999;
+}
+
+.search-item {
+    padding: 10px 12px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background 0.2s ease;
+}
+
+.search-item:hover {
+    background: #f3f3f3;
+}
+
+.filter-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.filter-group label {
+    font-size: 13px;
+    color: #555;
+}
+
+.filter-group input,
+.filter-group select {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    background: white;
+    color: #111;
+}
+
+/* Fix calendar icon visibility */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator {
+    filter: invert(0);
+    /* makes icon black */
+    cursor: pointer;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.filter-group select,
+.filter-group input {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    background: white;
+    min-width: 140px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0);
+    cursor: pointer;
+}
+
+.month-year-row {
+    display: flex;
+    gap: 10px;
+}
+
+.month-year-row select {
+    min-width: 120px;
+}
+
+.chip {
+    background: #eee;
+    padding: 6px 10px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+
+.chip span {
+    cursor: pointer;
+    font-weight: bold;
 }

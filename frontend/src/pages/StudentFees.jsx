@@ -20,7 +20,120 @@ function StudentFees() {
     const [passwordPopup, setPasswordPopup] = useState(false);
     const [password, setPassword] = useState("");
 
+    const [showDialog, setShowDialog] = useState(false);
+    const [editModeDialog, setEditModeDialog] = useState(false);
+    const [formData, setFormData] = useState({});
+
     const cacheKey = "student_fees_cache";
+
+    const emptyLedger = {
+        regno: "",
+        student_name: "",
+        application_fee_paid: 0,
+        admission_fee_paid: 0,
+        room_rent_paid: 0,
+        establishment_charges_paid: 0,
+        caution_deposit_paid: 0,
+        mess_advance_paid: 0
+    };
+
+    const openAddDialog = () => {
+        setEditModeDialog(false);
+        setFormData(emptyLedger);
+        setShowDialog(true);
+    };
+
+    const openEditDialog = (row) => {
+        setEditModeDialog(true);
+        setFormData(row);
+        setShowDialog(true);
+    };
+
+    const handleDialogChange = (e) => {
+        setFormData({
+            ...formData,
+            [e.target.name]: e.target.value
+        });
+    };
+
+
+    const saveDialog = async () => {
+
+        const payload = {
+            application_fee_paid: Number(formData.application_fee_paid || 0),
+            admission_fee_paid: Number(formData.admission_fee_paid || 0),
+            room_rent_paid: Number(formData.room_rent_paid || 0),
+            establishment_charges_paid: Number(formData.establishment_charges_paid || 0),
+            caution_deposit_paid: Number(formData.caution_deposit_paid || 0),
+            mess_advance_paid: Number(formData.mess_advance_paid || 0)
+        };
+
+        try {
+
+            let res;
+
+            if (editModeDialog) {
+
+                res = await fetch(
+                    `http://127.0.0.1:8000/student-fees/update/${formData.id}`,
+                    {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    }
+                );
+
+            } else {
+
+                res = await fetch(
+                    `http://127.0.0.1:8000/student-fees`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(formData)
+                    }
+                );
+
+            }
+
+            if (!res.ok) throw new Error();
+
+            alert(editModeDialog ? "Updated" : "Added");
+
+            setShowDialog(false);
+
+            // reset search
+            setSearch("");
+
+            await load();
+
+        } catch {
+            alert("Save failed");
+        }
+    };
+
+    const deleteRow = async (id) => {
+
+        if (!window.confirm("Delete this record?")) return;
+
+        try {
+
+            const res = await fetch(
+                `http://127.0.0.1:8000/student-fees/${id}`,
+                { method: "DELETE" }
+            );
+
+            if (!res.ok) throw new Error();
+
+            alert("Deleted");
+
+            setSearch("");
+            await load();
+
+        } catch {
+            alert("Delete failed");
+        }
+    };
 
     // Load Student Fees
     const load = async () => {
@@ -357,6 +470,13 @@ function StudentFees() {
                     </button>
 
                     <button
+                        className="primary-btn"
+                        onClick={openAddDialog}
+                    >
+                        Add Fee
+                    </button>
+
+                    <button
                         className="secondary-btn"
                         onClick={() => navigate("/unknown-payments")}
                     >
@@ -538,7 +658,20 @@ function StudentFees() {
 
                                                 :
 
-                                                <button onClick={() => startEditing(r.id)}>Edit</button>
+                                                <div style={{ display: "flex", gap: "6px" }}>
+
+                                                    <button onClick={() => openEditDialog(r)}>
+                                                        Edit
+                                                    </button>
+
+                                                    <button
+                                                        className="secondary-btn"
+                                                        onClick={() => deleteRow(r.id)}
+                                                    >
+                                                        Delete
+                                                    </button>
+
+                                                </div>
 
                                             }
 
@@ -637,7 +770,52 @@ function StudentFees() {
                 </div>
 
             )}
+            {showDialog && (
 
+                <div className="dialog-overlay">
+
+                    <div className="dialog">
+
+                        <h3>{editModeDialog ? "Edit Student Fee" : "Add Student Fee"}</h3>
+
+                        <div className="form-grid">
+
+                            {Object.keys(formData).map((key) => (
+
+                                <div key={key} className="form-field">
+
+                                    <label>{key}</label>
+
+                                    <input
+                                        name={key}
+                                        value={formData[key] || ""}
+                                        onChange={handleDialogChange}
+                                        disabled={editModeDialog && key === "regno"}
+                                    />
+
+                                </div>
+
+                            ))}
+
+                        </div>
+
+                        <div className="dialog-buttons">
+
+                            <button onClick={() => setShowDialog(false)}>
+                                Cancel
+                            </button>
+
+                            <button onClick={saveDialog}>
+                                Save
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            )}
         </div>
     );
 }

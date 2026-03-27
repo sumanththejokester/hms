@@ -14,9 +14,10 @@ function DashboardLayout({ pageTitle, children }) {
     const menuItems = [
         { path: '/dashboard', label: 'Dashboard', icon: '📊' },
         { path: '/hostel-expenses', label: 'Hostel Expenses', icon: '💰' },
-        { path: '/students', label: 'Students', icon: '🎓' } ,
+        { path: '/students', label: 'Students', icon: '🎓' },
         { path: '/student-fees', label: 'Student Fees', icon: '🧾' },
         { path: '/fee', label: 'Fee', icon: '💳' },
+        { path: '/fee-stats', label: 'Fee Stats', icon: '📈' }, // ✅ ADD THIS
     ];
 
     return (
@@ -36,9 +37,8 @@ function DashboardLayout({ pageTitle, children }) {
                         <Link
                             key={item.path}
                             to={item.path}
-                            className={`sidebar-link ${
-                                location.pathname === item.path ? 'active' : ''
-                            }`}
+                            className={`sidebar-link ${location.pathname === item.path ? 'active' : ''
+                                }`}
                         >
                             <span className="sidebar-icon">{item.icon}</span>
                             <span className="sidebar-text">{item.label}</span>
