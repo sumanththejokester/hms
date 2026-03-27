@@ -14,13 +14,16 @@ export default function Hostel() {
         return savedOffset ? Number(savedOffset) : 0;
     });
 
-    const [viewMode, setViewMode] = useState("view");
     const [displayMode, setDisplayMode] = useState("table");
 
     const [cache, setCache] = useState(() => {
         const saved = sessionStorage.getItem("hostel_cache");
         return saved ? JSON.parse(saved) : {};
     });
+
+    const [showDialog, setShowDialog] = useState(false);
+    const [formData, setFormData] = useState({});
+    const [isEdit, setIsEdit] = useState(false);
 
     const hasNext = offset > 0;
     const hasPrevious = offset + data.months.length < totalMonths;
@@ -37,8 +40,8 @@ export default function Hostel() {
 
     // ================= FETCH =================
 
-    const fetchData = async () => {
-        if (cache[offset]) {
+    const fetchData = async (force = false) => {
+        if (!force && cache[offset]) {
             setData(cache[offset]);
             return;
         }
@@ -51,11 +54,12 @@ export default function Hostel() {
             );
 
             const json = await res.json();
-            setTotalMonths(json.totalMonths);  // 🔥 important
+            setTotalMonths(json.totalMonths);
 
             const updatedCache = { ...cache, [offset]: json };
             setCache(updatedCache);
             setData(json);
+
         } catch (err) {
             console.error(err);
         } finally {
@@ -107,43 +111,103 @@ export default function Hostel() {
         fetchData();
     };
 
-    // ================= EDIT =================
+    const handleAdd = () => {
+        const emptyRow = { item_name: "" };
+        data.months.forEach(m => emptyRow[m] = 0);
 
-    const handleCellChange = (rowIndex, month, value) => {
-        const updated = { ...data };
-        updated.rows[rowIndex][month] = value;
-        setData(updated);
+        setFormData(emptyRow);
+        setIsEdit(false);
+        setShowDialog(true);
     };
 
-    const handleCellBlur = async (item_name, month, value) => {
-        let numericValue = parseFloat(value);
+    const handleEdit = (row) => {
+        const cleaned = {
+            item_name: row.item_name,
+            original_name: row.item_name   // 🔥 important
+        };
 
-        if (isNaN(numericValue)) {
-            numericValue = 0;
+        data.months.forEach(month => {
+            cleaned[month] = row[month] ?? 0;
+        });
+
+        setFormData(cleaned);
+        setIsEdit(true);
+        setShowDialog(true);
+    };
+
+    const handleDelete = async (item_name) => {
+        if (!window.confirm("Delete this item?")) return;
+
+        // 🔥 UI UPDATE FIRST
+        const updatedRows = data.rows.filter(r => r.item_name !== item_name);
+
+        const updatedData = {
+            ...data,
+            rows: updatedRows
+        };
+
+        setData(updatedData);
+
+        // 🔥 UPDATE CACHE
+        setCache(prev => ({
+            ...prev,
+            [offset]: updatedData
+        }));
+
+        // 🔥 BACKEND CALL
+        fetch("http://127.0.0.1:8000/hostel/delete", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ item_name })
+        }).catch(err => {
+            console.error("Delete failed", err);
+        });
+    };
+
+    const handleSave = async () => {
+        const url = isEdit
+            ? "http://127.0.0.1:8000/hostel/update-full"
+            : "http://127.0.0.1:8000/hostel/add";
+
+        const payload = {
+            ...formData,
+            item_name: formData.item_name.trim()
+        };
+
+        // 🔥 UI UPDATE FIRST (instant)
+        let updatedRows;
+
+        if (isEdit) {
+            updatedRows = data.rows.map(r =>
+                r.item_name === formData.original_name ? payload : r
+            );
+        } else {
+            updatedRows = [...data.rows, payload];
         }
 
-        try {
-            const response = await fetch("http://127.0.0.1:8000/hostel/update", {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    item_name: String(item_name),
-                    month: String(month),
-                    value: numericValue
-                })
-            });
+        const updatedData = {
+            ...data,
+            rows: updatedRows
+        };
 
-            const result = await response.json();
+        setData(updatedData);
 
-            if (!response.ok) {
-                alert(JSON.stringify(result));
-            }
+        // 🔥 UPDATE CACHE ALSO
+        setCache(prev => ({
+            ...prev,
+            [offset]: updatedData
+        }));
 
-        } catch (error) {
-            alert("Update failed");
-        }
+        setShowDialog(false);
+
+        // 🔥 BACKEND CALL (no waiting)
+        fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        }).catch(err => {
+            console.error("Save failed", err);
+        });
     };
 
     // ================= STYLES =================
@@ -217,19 +281,18 @@ export default function Hostel() {
                 {/* RIGHT - Mode Buttons */}
                 <div>
                     <button
-                        style={tabButton(viewMode === "view")}
-                        onClick={() => setViewMode("view")}
+                        onClick={handleAdd}
+                        style={{
+                            marginRight: 10,
+                            padding: "8px 14px",
+                            background: "#222",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "6px"
+                        }}
                     >
-                        View
+                        Add Item
                     </button>
-
-                    <button
-                        style={tabButton(viewMode === "edit")}
-                        onClick={() => setViewMode("edit")}
-                    >
-                        Edit
-                    </button>
-
                     <button
                         style={tabButton(displayMode === "table")}
                         onClick={() => setDisplayMode("table")}
@@ -282,44 +345,49 @@ export default function Hostel() {
                                                 {month}
                                             </th>
                                         ))}
+                                        <th style={{ width: "140px" }}>Actions</th>
                                     </tr>
                                 </thead>
 
                                 <tbody>
                                     {data.rows.map((row, rowIndex) => (
                                         <tr key={rowIndex}>
-                                            <td>{row.item_name}</td>
+                                            <td style={{ paddingLeft: "12px" }}>
+                                                {row.item_name}
+                                            </td>
 
                                             {data.months.map(month => (
-                                                <td key={month}>
-                                                    &nbsp;{viewMode === "edit" ? (
-                                                        <input
-                                                            type="number"
-                                                            value={row[month] ?? ""}
-                                                            onChange={e =>
-                                                                handleCellChange(rowIndex, month, e.target.value)
-                                                            }
-                                                            onBlur={e =>
-                                                                handleCellBlur(
-                                                                    row.item_name,
-                                                                    month,
-                                                                    e.target.value
-                                                                )
-                                                            }
-                                                            style={{
-                                                                width: "100%",
-                                                                padding: "4px",
-                                                                border: "1px solid #ccc",
-                                                                borderRadius: "4px",
-                                                                background: "white",
-                                                                color: "black"
-                                                            }}
-                                                        />
-                                                    ) : (
-                                                        row[month] ?? 0
-                                                    )}
+                                                <td key={month} style={{ paddingLeft: "10px" }}>
+                                                    {row[month] ?? 0}
                                                 </td>
                                             ))}
+
+                                            <td style={{ textAlign: "center", verticalAlign: "middle", padding: "6px 4px" }}>
+                                                <div style={{ display: "inline-flex", gap: "6px" }}>
+                                                    <button
+                                                        onClick={() => handleEdit(row)}
+                                                        style={{
+                                                            padding: "3px 8px",
+                                                            fontSize: "12px",
+                                                            marginRight: 4,
+                                                            borderRadius: "4px", lineHeight: "1.5",
+                                                        }}
+                                                    >
+                                                        Edit
+                                                    </button>
+
+                                                    <button
+                                                        onClick={() => handleDelete(row.item_name)}
+                                                        style={{
+                                                            padding: "3px 8px",
+                                                            fontSize: "12px",
+                                                            borderRadius: "4px", lineHeight: "1.5",
+                                                        }}
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                </div>
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -334,6 +402,47 @@ export default function Hostel() {
                 <div style={{ padding: 20 }}>
                     <h3>Graph View (Skeleton)</h3>
                     <p>Integrate Chart.js / Recharts here.</p>
+                </div>
+            )}
+
+            {showDialog && (
+                <div className="dialog-overlay">
+                    <div className="dialog">
+                        <h3>{isEdit ? "Edit Item" : "Add Item"}</h3>
+
+                        <div className="form-grid">
+                            <div className="form-field">
+                                <label>Item Name</label>
+                                <input
+                                    value={formData.item_name || ""}
+                                    onChange={(e) =>
+                                        setFormData({ ...formData, item_name: e.target.value })
+                                    }
+                                />
+                            </div>
+
+                            {data.months.map(month => (
+                                <div key={month} className="form-field">
+                                    <label>{month}</label>
+                                    <input
+                                        type="number"
+                                        value={formData[month] || ""}
+                                        onChange={(e) =>
+                                            setFormData({
+                                                ...formData,
+                                                [month]: e.target.value
+                                            })
+                                        }
+                                    />
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="dialog-buttons">
+                            <button onClick={handleSave}>Save</button>
+                            <button onClick={() => setShowDialog(false)}>Cancel</button>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>

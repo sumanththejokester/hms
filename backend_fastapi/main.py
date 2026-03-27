@@ -255,6 +255,106 @@ def get_hostel_data(limit: int = 12, offset: int = 0, db: Session = Depends(get_
 
     return result
 
+@app.post("/hostel/add")
+def add_hostel_item(data: dict, db: Session = Depends(get_db)):
+    try:
+        item_name = data.get("item_name")
+
+        if not item_name:
+            raise HTTPException(status_code=400, detail="Item name required")
+
+        # 🔥 prevent duplicate
+        existing = db.query(HostelItem).filter_by(name=item_name).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Item already exists")
+
+        item = HostelItem(name=item_name)
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+
+        months = db.query(HostelMonth).all()
+
+        for month in months:
+            amount = float(data.get(month.label, 0))
+
+            db.add(HostelValue(
+                item_id=item.id,
+                month_id=month.id,
+                amount=amount
+            ))
+
+        db.commit()
+
+        return {"message": "Item added successfully"}
+
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    
+@app.post("/hostel/update-full")
+def update_full_hostel(data: dict, db: Session = Depends(get_db)):
+    try:
+        original_name = data.get("original_name")
+        new_name = data.get("item_name")
+
+        item = db.query(HostelItem).filter_by(name=original_name).first()
+
+        if not item:
+            raise HTTPException(status_code=404, detail="Item not found")
+
+        # 🔥 update name if changed
+        item.name = new_name
+
+        months = db.query(HostelMonth).all()
+
+        for month in months:
+            value = float(data.get(month.label, 0))
+
+            obj = db.query(HostelValue).filter_by(
+                item_id=item.id,
+                month_id=month.id
+            ).first()
+
+            if obj:
+                obj.amount = value
+            else:
+                db.add(HostelValue(
+                    item_id=item.id,
+                    month_id=month.id,
+                    amount=value
+                ))
+
+        db.commit()
+
+        return {"message": "Updated successfully"}
+
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    
+@app.delete("/hostel/delete")
+def delete_hostel_item(data: dict, db: Session = Depends(get_db)):
+    try:
+        item_name = data.get("item_name")
+
+        item = db.query(HostelItem).filter_by(name=item_name).first()
+
+        if not item:
+            raise HTTPException(status_code=404, detail="Item not found")
+
+        # delete values first
+        db.query(HostelValue).filter_by(item_id=item.id).delete()
+
+        db.delete(item)
+        db.commit()
+
+        return {"message": "Deleted successfully"}
+
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+    
 
 # ===============================
 # Update Single Cell
